@@ -5,8 +5,9 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { resolve, join } from "node:path";
-import { apiFixture, now } from "./fixtures.mjs";
+import { apiFixture, now, tickets } from "./fixtures.mjs";
 
+process.env.TZ = "UTC";
 const root = process.cwd();
 if (!existsSync(join(root,"src","proxy.ts")) || !existsSync(join(root,".next","BUILD_ID"))) {
   throw new Error("Run from a clean, built AI Support Desk checkout (npm ci && npm run build).");
@@ -67,7 +68,9 @@ try{
         try{return await route.fulfill({status:200,json:apiFixture(u)});}
         catch(e){unexpected.push(String(e));return route.fulfill({status:404,json:{error:{code:"unexpected_capture_route",message:"Fixture not supplied"}}});}
       }
-      if(u.pathname.startsWith("/_next/")||u.pathname==="/favicon.ico"||cases.some(c=>c.path===u.pathname)||u.pathname==="/login") return route.continue();
+      // Next Link may prefetch the static shell for other dashboard routes and fixture tickets.
+      const allowedPage = ["/","/login","/tickets","/escalations","/knowledge-base","/settings"].includes(u.pathname) || tickets.some(t => u.pathname === "/tickets/"+t.id);
+      if(u.pathname.startsWith("/_next/")||u.pathname==="/favicon.ico"||allowedPage) return route.continue();
       unexpected.push("Blocked page or asset: "+u.pathname);return route.abort();
     });
     // Use the real local authentication route with a fresh, ephemeral password.
