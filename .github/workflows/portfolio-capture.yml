@@ -1,0 +1,43 @@
+name: Portfolio screenshot capture
+
+on:
+  push:
+    branches: [portfolio/screenshot-capture]
+    paths:
+      - scripts/portfolio-capture/**
+      - .github/workflows/portfolio-capture.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/portfolio/screenshot-capture'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Install isolated capture browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/portfolio-browser" --no-save --package-lock=false playwright@1.51.1
+          "$RUNNER_TEMP/portfolio-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Capture real dashboard with synthetic API responses
+        run: |
+          PLAYWRIGHT_DIR="$RUNNER_TEMP/portfolio-browser" CAPTURE_OUTPUT="$RUNNER_TEMP/portfolio-captures" node --experimental-transform-types scripts/portfolio-capture/capture.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-support-desk-portfolio-captures
+          path: ${{ runner.temp }}/portfolio-captures
+          if-no-files-found: error
+          retention-days: 7
