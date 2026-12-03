@@ -1,5 +1,41 @@
 # Verifying the intake workflow in n8n (phase 4B.1)
 
+## Deployment status update — 2026-12-03
+
+The sandbox record below is historical and pertains to phase 4B.1, not the current deployment. The owner reports a migration to self-hosted n8n on Oracle Cloud and prior real-service connectivity. Earlier owner-reported checks included a high-priority escalation, low/medium automatic acknowledgements, Firestore expiry timestamps and a failure-alert test execution. The environment and exact revisions for those earlier checks are not established here.
+
+Claude reported 371/371 automated tests passing with dependencies installed. This documentation update did not rerun the tests or execute n8n. The migration and current active workflow revisions remain unverified independently.
+
+| Workflow | Current deployment status |
+| --- | --- |
+| Intake | Active revision and current end-to-end result not confirmed |
+| Send approved response | Active revision and current end-to-end result not confirmed |
+| Failure alert | Assignment and current delivery not confirmed |
+
+### Current verification checklist
+
+Use isolated test data and test mailboxes. Perform deliberate failure injection in an isolated environment, not on the live demo.
+
+| Scenario | Expected observation | Result |
+| --- | --- | --- |
+| Covered low/medium request | One persisted ticket, eligible grounded email; compare guidance against the selected article | Pending |
+| Unsupported or ambiguous request | Escalation; no unsupported automatic troubleshooting | Pending |
+| High priority | Staff escalation email; no automatic troubleshooting | Pending |
+| Staff-approved response | Approval/send state recorded, one customer email | Pending |
+| Duplicate/retried send | No duplicate send; verify send record and delivery state | Pending |
+| Resolve/reopen | Correct state/history; no email from status change | Pending |
+| Invalid configuration | Fails closed before ticket or outbound email | Pending |
+| Intake failure/rescue | Rescue path and outcome recorded | Pending |
+| Unhandled workflow failure | Assigned error workflow runs; email verified | Pending |
+| Gmail failure | Accurate delivery/recovery state; Gmail-based alerts may also fail | Pending |
+| Firestore policy and timestamps | Deployed client access denial, correct expiry and ticket date types | Pending |
+
+Record the n8n version, sanitized workflow revision or export hash, dashboard commit, date, sanitized execution/ticket identifiers, observed outcomes and deviations. Never publish raw messages, real mailbox addresses, credentials, or unsanitized execution exports. Mark skipped/failed checks honestly. A successful workflow badge alone does not prove external delivery.
+
+Only use dated operational claims for verified scenarios on the identified deployment. No claims of production uptime, adoption or measured outcomes without evidence.
+
+---
+
 `n8n/ai-support-desk-automation.json` is still a **proposal**. This page records what was verified in an isolated
 sandbox, what was only simulated, and a safe procedure for checking it in **your** n8n.
 
