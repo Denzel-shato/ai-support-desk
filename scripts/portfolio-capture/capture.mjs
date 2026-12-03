@@ -1,7 +1,7 @@
 // Run only on a disposable checkout; never point this at a deployed application.
 import { spawn, execFileSync } from "node:child_process";
 import { randomBytes, scryptSync } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync, unlinkSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { resolve, join } from "node:path";
@@ -21,6 +21,7 @@ const require=createRequire(join(resolve(browserDir),"package.json"));
 const { chromium }=require("playwright");
 const output=resolve(process.env.CAPTURE_OUTPUT || join(root,"portfolio-captures"));
 mkdirSync(output,{recursive:true});
+if(readdirSync(output).length) throw new Error("Capture output must be an empty directory.");
 const port=await new Promise((ok,bad)=>{
   const s=createServer();
   s.once("error",bad);
@@ -37,7 +38,9 @@ const server=spawn(process.execPath,[join(root,"node_modules","next","dist","bin
 let log="";
 for(const stream of [server.stdout,server.stderr]) stream.on("data",d=>{log=(log+d).slice(-12000);});
 let browser;
-const manifest={sourceCommit:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),fixtureClock:now.toISOString(),capturedAt:new Date().toISOString(),data:"Synthetic fixtures; real application UI; no live API or delivery verification.",files:[]};
+const manifest={sourceCommit:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),fixtureClock:now.toISOString(),capturedAt:new Date().toISOString(),data:"Synthetic fixtures; real application UI; no live API or delivery verification.",files:[],complete:false};
+let validatedCount=0;
+function checkpoint(){writeFileSync(join(output,"manifest.json"),JSON.stringify(manifest,null,2)+"\n");}
 const cases=[
   {id:"SD-00-overview",path:"/",ready:"Total tickets"},
   {id:"SD-01-blocked-reply",path:"/tickets/demo-sam",ready:"CSV export stuck on Preparing",focus:"Final response (what the customer will receive)"},
@@ -84,7 +87,7 @@ try{
     for(const scene of cases){
       await page.goto(origin+scene.path,{waitUntil:"domcontentloaded"});
       if(new URL(page.url()).pathname!==scene.path)throw new Error("Unexpected navigation: "+page.url());
-      await page.getByText(scene.ready,{exact:true}).first().waitFor({state:"visible",timeout:30000});
+      await page.getByText(scene.ready,{exact:true}).filter({visible:true}).first().waitFor({state:"visible",timeout:30000});
       if(scene.article){
         await page.getByRole("button",{name:/Password reset email has not arrived/}).click();
         await page.getByText("Before you request another email",{exact:true}).waitFor({state:"visible"});
@@ -97,7 +100,7 @@ try{
       await page.screenshot({path:join(output,name),animations:"disabled",caret:"hide"});
       manifest.files.push({file:name,viewport:[width,height],scale:2,kind:"viewport"});
       if(label==="mobile"&&scene.focus){
-        const focus=page.getByText(scene.focus,{exact:true}).first();
+        const focus=page.getByText(scene.focus,{exact:true}).filter({visible:true}).first();
         await focus.waitFor({state:"visible"});
         await focus.evaluate(el=>window.scrollTo(0,Math.max(0,el.getBoundingClientRect().top+window.scrollY-90)));
         const crop=scene.id+"-mobile-detail.png";
@@ -111,11 +114,21 @@ try{
         manifest.files.push({file:full,viewport:[width,height],scale:2,kind:"full page"});
       }
       if(unexpected.length||errors.length)throw new Error(JSON.stringify({unexpected,errors}));
+      validatedCount=manifest.files.length;
+      checkpoint();
       console.log("Captured",scene.id,label);
     }
     await context.close();
   }
-  writeFileSync(join(output,"manifest.json"),JSON.stringify(manifest,null,2)+"\n");
+  manifest.complete=true;
+  checkpoint();
   console.log("Capture complete:",manifest.files.length,"images. All data synthetic.");
-}catch(e){console.error(log);throw e;}
+}catch(e){
+  manifest.files=manifest.files.slice(0,validatedCount);
+  manifest.complete=false;
+  const valid=new Set(manifest.files.map(f=>f.file));
+  for(const name of readdirSync(output)) if(name.endsWith(".png")&&!valid.has(name)) unlinkSync(join(output,name));
+  if(validatedCount) checkpoint();
+  console.error(log);throw e;
+}
 finally{if(browser)await browser.close();server.kill("SIGTERM");}

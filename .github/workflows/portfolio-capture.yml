@@ -36,8 +36,9 @@ jobs:
         run: |
           PLAYWRIGHT_DIR="$RUNNER_TEMP/portfolio-browser" CAPTURE_OUTPUT="$RUNNER_TEMP/portfolio-captures" node --experimental-transform-types scripts/portfolio-capture/capture.mjs
       - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
         with:
           name: ai-support-desk-portfolio-captures
           path: ${{ runner.temp }}/portfolio-captures
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
