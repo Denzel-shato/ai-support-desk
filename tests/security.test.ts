@@ -41,6 +41,23 @@ const mutating: [string, string, () => Promise<any>, unknown][] = [
   ["kb update", "PATCH", () => import("@/app/api/knowledge-base/[id]/route"), { active: false }],
   ["resolution", "POST", () => import("@/app/api/tickets/[id]/resolution/route"), { action: "resolve" }],
 ];
+const demoMutations: typeof mutating = [...mutating, ["settings", "PUT", () => import("@/app/api/settings/route"), { timeZone: "UTC" }]];
+
+test("demo mode blocks every current authenticated mutation before body processing, Firestore or webhook access", async () => {
+  for (const mode of [undefined, "demo", "typo"]) {
+    await withEnv({ DASHBOARD_MODE: mode }, async () => {
+      const c = await cookie();
+      for (const [name, method, load, body] of demoMutations) {
+        const res: Response = await (await load())[method](call(method, { cookie: c }, body), ctx("t1"));
+        assert.equal(res.status, 403, method + " " + name);
+        assert.equal((await res.json()).error.code, "demo_read_only");
+      }
+      const read = await (await import("@/app/api/auth/session/route")).GET(call("GET", { cookie: c }));
+      assert.equal(read.status, 200);
+    });
+  }
+});
+
 const idRoutes: [string, string, () => Promise<any>, unknown][] = [
   ["ticket get", "GET", () => import("@/app/api/tickets/[id]/route"), undefined],
   ["messages", "GET", () => import("@/app/api/tickets/[id]/messages/route"), undefined],

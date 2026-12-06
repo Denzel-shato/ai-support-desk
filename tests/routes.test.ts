@@ -79,6 +79,28 @@ for (const configured of [true, false]) {
   });
 }
 
+test("authenticated public demo rejects every enumerated non-read route", async () => {
+  const { hashPassword } = await import("@/lib/auth/password");
+  const { createSessionToken, SESSION_COOKIE } = await import("@/lib/auth/session");
+  const { readAuthConfig } = await import("@/lib/auth/config");
+  const saved = { ...process.env };
+  try {
+    process.env.AUTH_USERNAME = "admin";
+    process.env.AUTH_PASSWORD_HASH = await hashPassword("test-only password");
+    process.env.AUTH_SESSION_SECRET = "s".repeat(48);
+    delete process.env.DASHBOARD_MODE;
+    const config = readAuthConfig()!;
+    const token = await createSessionToken(config.username, config.signingKey);
+    for (const [label, method, load, exportName] of routes) {
+      if (method === "GET") continue;
+      const request = new Request("http://localhost/api/x", { method, headers: { cookie: SESSION_COOKIE + "=" + token } });
+      const res: Response = await (await load())[exportName](request, ID);
+      assert.equal(res.status, 403, method + " " + label);
+      assert.equal((await res.json()).error.code, "demo_read_only");
+    }
+  } finally { process.env = saved; }
+});
+
 test("a forged cookie is rejected by a route", async () => {
   process.env.AUTH_USERNAME = "admin";
   process.env.AUTH_PASSWORD_HASH = "scrypt:16384:8:1:AAAAAAAAAAAAAAAAAAAAAA==:" + "A".repeat(86) + "==";
