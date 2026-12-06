@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     "AI-assisted support operations: triage, suggested replies and escalations in one place.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="h-full">
       <body className="min-h-full">{children}</body>
